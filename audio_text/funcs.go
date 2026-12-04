@@ -39,14 +39,14 @@ func authHeader(resourceID string) (httpHeader map[string]string, err error) {
 	return header, nil
 }
 
-func Recognize(ctx context.Context, uuid, filePath string) error {
+func Recognize(ctx context.Context, uuid, filePath string) (string, error) {
 	if filePath == "" {
-		return fmt.Errorf("请通过 -file 指定音频文件")
+		return "", fmt.Errorf("请通过 -file 指定音频文件")
 	}
 
 	h, err := authHeader(gResourceID)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	// 读取音频：
@@ -68,13 +68,13 @@ func Recognize(ctx context.Context, uuid, filePath string) error {
 	if err != nil && ext != ".pcm" && ext != ".raw" {
 		tmp := filePath + ".converted.wav"
 		if convErr := ConvertToWav(filePath, tmp); convErr != nil {
-			return fmt.Errorf("读取音频失败: %v; 转换失败: %w", err, convErr)
+			return "", fmt.Errorf("读取音频失败: %v; 转换失败: %w", err, convErr)
 		}
 		defer os.Remove(tmp)
 		content, channels, bits, rate, err = ReadWav(tmp)
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 	if channels != 1 || bits != 16 {
 		log.Printf("警告: 当前音频 %d 声道 / %d bit，建议 16kHz 16bit 单声道", channels, bits)
@@ -106,7 +106,7 @@ func Recognize(ctx context.Context, uuid, filePath string) error {
 	}
 	conn, resp, err := websocket.DefaultDialer.DialContext(ctx, gWsURL, header)
 	if err != nil {
-		return fmt.Errorf("连接 WebSocket 失败: %w", err)
+		return "", fmt.Errorf("连接 WebSocket 失败: %w", err)
 	}
 	defer conn.Close()
 	log.Printf("已连接 %s (logid: %s)", gWsURL, resp.Header.Get("X-Tt-Logid"))
@@ -115,17 +115,17 @@ func Recognize(ctx context.Context, uuid, filePath string) error {
 	seq := int32(1)
 	fullReq, err := buildFullClientRequest(seq, payload)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := conn.WriteMessage(websocket.BinaryMessage, fullReq); err != nil {
-		return fmt.Errorf("发送配置请求失败: %w", err)
+		return "", fmt.Errorf("发送配置请求失败: %w", err)
 	}
 	if _, data, err := conn.ReadMessage(); err != nil {
-		return fmt.Errorf("读取握手响应失败: %w", err)
+		return "", fmt.Errorf("读取握手响应失败: %w", err)
 	} else if first, err := parseResponse(data); err != nil {
 		log.Printf("解析握手响应失败: %v", err)
 	} else if first.Code != 0 {
-		return fmt.Errorf("服务端拒绝请求: code=%d", first.Code)
+		return "", fmt.Errorf("服务端拒绝请求: code=%d", first.Code)
 	}
 	seq++
 
@@ -133,7 +133,7 @@ func Recognize(ctx context.Context, uuid, filePath string) error {
 	segmentSize := channels * bits / 8 * rate * gSegDuration / 1000
 	segments := SplitAudio(content, segmentSize)
 	if len(segments) == 0 {
-		return fmt.Errorf("音频数据为空")
+		return "", fmt.Errorf("音频数据为空")
 	}
 
 	sendErr := make(chan error, 1)
@@ -168,17 +168,17 @@ func Recognize(ctx context.Context, uuid, filePath string) error {
 		if err != nil {
 			select {
 			case e := <-sendErr:
-				return fmt.Errorf("发送音频失败: %w", e)
+				return "", fmt.Errorf("发送音频失败: %w", e)
 			default:
 			}
-			return fmt.Errorf("接收响应失败: %w", err)
+			return "", fmt.Errorf("接收响应失败: %w", err)
 		}
 		resp, err := parseResponse(data)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if resp.Code != 0 {
-			return fmt.Errorf("识别失败: code=%d", resp.Code)
+			return "", fmt.Errorf("识别失败: code=%d", resp.Code)
 		}
 		result := resp.Payload.Result
 		if result.Text != "" {
@@ -199,8 +199,7 @@ func Recognize(ctx context.Context, uuid, filePath string) error {
 	}
 
 	if err := <-sendErr; err != nil {
-		return err
+		return "", err
 	}
-	fmt.Println(transcript)
-	return nil
+	return transcript, nil
 }

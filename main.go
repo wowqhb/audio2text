@@ -32,7 +32,9 @@ const (
 func main() {
 	log.SetFlags(log.Lmicroseconds | log.LstdFlags)
 	uuid := uuid.NewString()
-	if err := audio_text.Recognize(context.Background(), uuid, filePath); err != nil {
+	if txt, err := audio_text.Recognize(context.Background(), uuid, filePath); err != nil {
 		log.Fatalf("识别失败: %v", err)
+	} else {
+		log.Println(txt)
 	}
 }
