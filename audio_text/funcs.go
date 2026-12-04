@@ -21,6 +21,7 @@ var (
 	gSegDuration    = g.Cfg().GetInt("doubao.sauc.seg_duration")     // 每段音频毫秒数
 	gLanguage       = g.Cfg().GetString("doubao.sauc.language")      // 识别语言，可留空自动识别
 	gShowUtterances = g.Cfg().GetBool("doubao.sauc.show_utterances") // 是否输出分句与词级时间戳
+	gFfmpeg         = g.Cfg().GetString("doubao.sauc.ffmpeg")
 )
 
 // authHeader 构造鉴权请求头：新版用 X-Api-Key，老版用 App-Key + Access-Key。

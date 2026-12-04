@@ -103,8 +103,23 @@ func ReadPCM(path string) ([]byte, int, int, int, error) {
 // ConvertToWav 用 ffmpeg 把任意音频转为 16kHz / 16bit / 单声道 WAV 文件。
 // 输出到文件而不是 stdout，ffmpeg 才能回填正确的 RIFF chunk 大小。
 func ConvertToWav(src, dst string) error {
-	cmd := exec.Command("ffmpeg", "-v", "error", "-y", "-i", src,
-		"-acodec", "pcm_s16le", "-ac", "1", "-ar", "16000", "-f", "wav", dst)
+	ss := []string{
+		"-v",
+		"error",
+		"-y",
+		"-i",
+		src,
+		"-acodec",
+		"pcm_s16le",
+		"-ac",
+		"1",
+		"-ar",
+		"16000",
+		"-f",
+		"wav",
+		dst,
+	}
+	cmd := exec.Command(gFfmpeg, ss...)
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("ffmpeg 转换失败: %w", err)
