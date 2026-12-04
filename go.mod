@@ -5,7 +5,7 @@ go 1.19
 require (
 	github.com/gogf/gf v1.16.5
 	github.com/google/uuid v1.3.0
-	github.com/gorilla/websocket v1.4.2
+	github.com/gorilla/websocket v1.5.3
 )
 
 require (
